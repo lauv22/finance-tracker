@@ -11,6 +11,9 @@ from app.database import get_db
 from app import models
 import os
 from dotenv import load_dotenv
+
+load_dotenv()
+
 # ---------- Config ----------
 # In production, load this from an environment variable, not hardcoded
 SECRET_KEY = os.getenv("SECRET_KEY")
