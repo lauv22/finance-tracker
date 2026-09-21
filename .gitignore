@@ -1,5 +1,19 @@
-.env
+# Python
 __pycache__/
 *.pyc
-finance.db
-venv/
+backend/.env
+backend/finance.db
+backend/venv/
+
+# Node
+frontend/node_modules/
+frontend/dist/
+frontend/dist-ssr/
+*.local
+
+# Editor / OS
+.vscode/*
+!.vscode/extensions.json
+.idea
+.DS_Store
+Thumbs.db
