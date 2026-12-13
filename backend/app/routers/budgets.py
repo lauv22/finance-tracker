@@ -1,12 +1,36 @@
+from datetime import date
+from typing import List, Optional
+
 from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy.orm import Session
 from sqlalchemy import func
-from typing import List
+from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app import models, schemas, auth
 
 router = APIRouter(prefix="/budgets", tags=["budgets"])
+
+DUPLICATE_MESSAGE = "A budget for this category and month already exists."
+
+
+def find_budget(db: Session, user_id: int, category: str, month: str, exclude_id: Optional[int] = None):
+    """Look for an existing budget with the same category and month (optionally ignoring one id)."""
+    query = db.query(models.Budget).filter(
+        models.Budget.user_id == user_id,
+        models.Budget.category == category,
+        models.Budget.month == month,
+    )
+    if exclude_id is not None:
+        query = query.filter(models.Budget.id != exclude_id)
+    return query.first()
+
+
+def month_bounds(month: str):
+    """'2026-12' -> (2026-12-01, 2027-01-01): the first day of that month and of the next one."""
+    year, month_num = (int(part) for part in month.split("-"))
+    start = date(year, month_num, 1)
+    end = date(year + 1, 1, 1) if month_num == 12 else date(year, month_num + 1, 1)
+    return start, end
 
 
 @router.post("/", response_model=schemas.BudgetOut)
@@ -15,21 +39,8 @@ def create_budget(
     db: Session = Depends(get_db),
     current_user: models.User = Depends(auth.get_current_user),
 ):
-    # Prevent duplicate budgets for the same category + month
-    existing = (
-        db.query(models.Budget)
-        .filter(
-            models.Budget.user_id == current_user.id,
-            models.Budget.category == budget.category,
-            models.Budget.month == budget.month,
-        )
-        .first()
-    )
-    if existing:
-        raise HTTPException(
-            status_code=400,
-            detail="Budget for this category and month already exists. Use update instead.",
-        )
+    if find_budget(db, current_user.id, budget.category, budget.month):
+        raise HTTPException(status_code=400, detail=DUPLICATE_MESSAGE + " Edit that one instead.")
 
     new_budget = models.Budget(**budget.model_dump(), user_id=current_user.id)
     db.add(new_budget)
@@ -40,7 +51,7 @@ def create_budget(
 
 @router.get("/", response_model=List[schemas.BudgetOut])
 def get_budgets(
-    month: str = None,
+    month: Optional[str] = None,
     db: Session = Depends(get_db),
     current_user: models.User = Depends(auth.get_current_user),
 ):
@@ -64,16 +75,17 @@ def get_budget_progress(
     if not budget:
         raise HTTPException(status_code=404, detail="Budget not found")
 
-    # Sum all expense transactions in that category for that month
-    year, month_num = budget.month.split("-")
+    # Sum the expenses in that category that fall inside the budget's month.
+    # A plain date range works on every database, unlike SQLite-only date functions.
+    start, end = month_bounds(budget.month)
     spent = (
         db.query(func.coalesce(func.sum(models.Transaction.amount), 0))
         .filter(
             models.Transaction.user_id == current_user.id,
             models.Transaction.category == budget.category,
             models.Transaction.type == "expense",
-            func.strftime("%Y", models.Transaction.date) == year,
-            func.strftime("%m", models.Transaction.date) == month_num,
+            models.Transaction.date >= start,
+            models.Transaction.date < end,
         )
         .scalar()
     )
@@ -106,6 +118,10 @@ def update_budget(
     )
     if not budget:
         raise HTTPException(status_code=404, detail="Budget not found")
+
+    # Changing category or month must not collide with a different existing budget
+    if find_budget(db, current_user.id, updated.category, updated.month, exclude_id=budget_id):
+        raise HTTPException(status_code=400, detail=DUPLICATE_MESSAGE)
 
     for field, value in updated.model_dump().items():
         setattr(budget, field, value)

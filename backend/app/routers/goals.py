@@ -1,7 +1,8 @@
 from datetime import date
+from typing import List
+
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
-from typing import List
 
 from app.database import get_db
 from app import models, schemas, auth
@@ -9,10 +10,37 @@ from app import models, schemas, auth
 router = APIRouter(prefix="/goals", tags=["goals"])
 
 
-def calculate_months_between(start: date, end: date) -> int:
-    """Number of whole months between two dates, minimum 1."""
-    months = (end.year - start.year) * 12 + (end.month - start.month)
+def months_remaining(start: date, end: date) -> int:
+    """Whole months left to save, counted from today (or the start date if it's later). Minimum 1."""
+    begin = max(date.today(), start)
+    months = (end.year - begin.year) * 12 + (end.month - begin.month)
     return max(months, 1)
+
+
+def refresh_goal(goal: models.SavingsGoal) -> None:
+    """Recompute status and the monthly amount needed. Used after every create, edit and contribution."""
+    if goal.current_saved >= goal.target_amount:
+        goal.status = "completed"
+        goal.monthly_contribution = 0.0
+        return
+
+    # The target was raised above what's saved, so reopen a goal that was marked completed
+    if goal.status == "completed":
+        goal.status = "active"
+
+    remaining = goal.target_amount - goal.current_saved
+    goal.monthly_contribution = round(remaining / months_remaining(goal.start_date, goal.target_date), 2)
+
+
+def get_owned_goal(db: Session, goal_id: int, user: models.User) -> models.SavingsGoal:
+    goal = (
+        db.query(models.SavingsGoal)
+        .filter(models.SavingsGoal.id == goal_id, models.SavingsGoal.user_id == user.id)
+        .first()
+    )
+    if not goal:
+        raise HTTPException(status_code=404, detail="Goal not found")
+    return goal
 
 
 @router.post("/", response_model=schemas.SavingsGoalOut)
@@ -22,10 +50,9 @@ def create_goal(
     current_user: models.User = Depends(auth.get_current_user),
 ):
     if goal.target_date <= goal.start_date:
-        raise HTTPException(status_code=400, detail="target_date must be after start_date")
-
-    months = calculate_months_between(goal.start_date, goal.target_date)
-    monthly_contribution = goal.target_amount / months
+        raise HTTPException(status_code=400, detail="Target date must be after the start date")
+    if goal.target_date <= date.today():
+        raise HTTPException(status_code=400, detail="Target date must be in the future")
 
     new_goal = models.SavingsGoal(
         user_id=current_user.id,
@@ -34,9 +61,10 @@ def create_goal(
         current_saved=0.0,
         start_date=goal.start_date,
         target_date=goal.target_date,
-        monthly_contribution=round(monthly_contribution, 2),
+        monthly_contribution=0.0,
         status="active",
     )
+    refresh_goal(new_goal)
     db.add(new_goal)
     db.commit()
     db.refresh(new_goal)
@@ -61,14 +89,7 @@ def get_goal(
     db: Session = Depends(get_db),
     current_user: models.User = Depends(auth.get_current_user),
 ):
-    goal = (
-        db.query(models.SavingsGoal)
-        .filter(models.SavingsGoal.id == goal_id, models.SavingsGoal.user_id == current_user.id)
-        .first()
-    )
-    if not goal:
-        raise HTTPException(status_code=404, detail="Goal not found")
-    return goal
+    return get_owned_goal(db, goal_id, current_user)
 
 
 @router.post("/{goal_id}/contribute", response_model=schemas.SavingsGoalOut)
@@ -78,28 +99,13 @@ def contribute_to_goal(
     db: Session = Depends(get_db),
     current_user: models.User = Depends(auth.get_current_user),
 ):
-    goal = (
-        db.query(models.SavingsGoal)
-        .filter(models.SavingsGoal.id == goal_id, models.SavingsGoal.user_id == current_user.id)
-        .first()
-    )
-    if not goal:
-        raise HTTPException(status_code=404, detail="Goal not found")
+    goal = get_owned_goal(db, goal_id, current_user)
 
     if goal.status != "active":
         raise HTTPException(status_code=400, detail=f"Goal is already {goal.status}")
 
     goal.current_saved += contribution.amount
-
-    # Mark completed if target reached
-    if goal.current_saved >= goal.target_amount:
-        goal.status = "completed"
-    else:
-        # Recalculate required monthly contribution based on remaining amount and time
-        today = date.today()
-        months_left = calculate_months_between(today, goal.target_date)
-        remaining = goal.target_amount - goal.current_saved
-        goal.monthly_contribution = round(remaining / months_left, 2)
+    refresh_goal(goal)  # marks it completed if the target is reached, otherwise recalculates
 
     db.commit()
     db.refresh(goal)
@@ -113,22 +119,20 @@ def update_goal(
     db: Session = Depends(get_db),
     current_user: models.User = Depends(auth.get_current_user),
 ):
-    goal = (
-        db.query(models.SavingsGoal)
-        .filter(models.SavingsGoal.id == goal_id, models.SavingsGoal.user_id == current_user.id)
-        .first()
-    )
-    if not goal:
-        raise HTTPException(status_code=404, detail="Goal not found")
+    goal = get_owned_goal(db, goal_id, current_user)
 
-    months = calculate_months_between(updated.start_date, updated.target_date)
+    if updated.target_date <= updated.start_date:
+        raise HTTPException(status_code=400, detail="Target date must be after the start date")
+    # Only check "in the future" when the date is actually being changed,
+    # so a past-due goal can still have its name or amount edited
+    if updated.target_date != goal.target_date and updated.target_date <= date.today():
+        raise HTTPException(status_code=400, detail="Target date must be in the future")
+
     goal.name = updated.name
     goal.target_amount = updated.target_amount
     goal.start_date = updated.start_date
     goal.target_date = updated.target_date
-    goal.monthly_contribution = round(
-        (updated.target_amount - goal.current_saved) / months, 2
-    )
+    refresh_goal(goal)
 
     db.commit()
     db.refresh(goal)
@@ -141,14 +145,7 @@ def delete_goal(
     db: Session = Depends(get_db),
     current_user: models.User = Depends(auth.get_current_user),
 ):
-    goal = (
-        db.query(models.SavingsGoal)
-        .filter(models.SavingsGoal.id == goal_id, models.SavingsGoal.user_id == current_user.id)
-        .first()
-    )
-    if not goal:
-        raise HTTPException(status_code=404, detail="Goal not found")
-
+    goal = get_owned_goal(db, goal_id, current_user)
     db.delete(goal)
     db.commit()
     return {"detail": "Goal deleted"}

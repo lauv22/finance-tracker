@@ -1,9 +1,17 @@
 # Python
 __pycache__/
 *.pyc
-backend/.env
-backend/finance.db
-backend/venv/
+.pytest_cache/
+venv/
+
+# Secrets and local data (never commit these)
+.env
+.env.*
+!.env.example
+*.db
+
+# Trained model: the server trains its own copy on first use
+backend/app/ml/categorizer.joblib
 
 # Node
 frontend/node_modules/
@@ -17,3 +25,5 @@ frontend/dist-ssr/
 .idea
 .DS_Store
 Thumbs.db
+# Manual test files
+backend/test_import*.csv
