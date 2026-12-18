@@ -10,6 +10,7 @@ from sklearn.svm import LinearSVC
 from sklearn.model_selection import StratifiedKFold, cross_val_score
 
 from app.ml.training_data import TRAINING_DATA
+from app.ml.real_data import REAL_DATA
 
 # Harmless scipy/scikit-learn version warning that clutters the output
 warnings.filterwarnings("ignore", message="Unknown solver options")
@@ -19,6 +20,19 @@ MODEL_PATH = Path(__file__).parent / "categorizer.joblib"
 
 # Below this confidence, the prediction is flagged as "not confident"
 CONFIDENCE_THRESHOLD = 0.5
+
+
+def all_examples():
+    """Synthetic + real examples together, with exact duplicates removed."""
+    seen = set()
+    combined = []
+    for description, category in TRAINING_DATA + REAL_DATA:
+        key = description.strip().lower()
+        if key in seen:
+            continue
+        seen.add(key)
+        combined.append((description, category))
+    return combined
 
 
 def build_features():
@@ -43,7 +57,7 @@ def build_pipeline(classifier=None):
 
 
 def compare_models():
-    """Compare several models using 5-fold cross-validation."""
+    """Compare several models on the synthetic data using 5-fold cross-validation."""
     texts = [desc for desc, _ in TRAINING_DATA]
     labels = [cat for _, cat in TRAINING_DATA]
 
@@ -58,7 +72,7 @@ def compare_models():
         "Linear SVM": LinearSVC(),
     }
 
-    print(f"Cross-validation on {len(texts)} examples (5-fold):")
+    print(f"Cross-validation on {len(texts)} synthetic examples (5-fold):")
     for name, clf in candidates.items():
         scores = cross_val_score(
             build_pipeline(clf), texts, labels, cv=cv, scoring="accuracy"
@@ -66,17 +80,78 @@ def compare_models():
         print(f"  {name:28} {scores.mean():.1%}  (+/- {scores.std():.1%})")
 
 
+def evaluate_on_real_data():
+    """
+    Train on the synthetic data ONLY, then test on real descriptions the model
+    has never seen. This is the honest real-world check.
+    """
+    synthetic_texts = [desc for desc, _ in TRAINING_DATA]
+    synthetic_labels = [cat for _, cat in TRAINING_DATA]
+    seen = {text.strip().lower() for text in synthetic_texts}
+
+    # Real descriptions that also appear word for word in the synthetic data
+    # would be tested on something the model memorised, so they are left out
+    test_set = [(d, c) for d, c in REAL_DATA if d.strip().lower() not in seen]
+    skipped = len(REAL_DATA) - len(test_set)
+    if not test_set:
+        print("\nNo real examples to test on.")
+        return None
+
+    model = build_pipeline()
+    model.fit(synthetic_texts, synthetic_labels)
+
+    texts = [d for d, _ in test_set]
+    probabilities = model.predict_proba(texts)
+    classes = model.named_steps["clf"].classes_
+
+    print(f"\nReal-data test: trained on {len(synthetic_texts)} synthetic examples, "
+          f"tested on {len(test_set)} real ones")
+    if skipped:
+        print(f"({skipped} real example(s) left out because they appear word for word in the training data)")
+    print(f"  {'description':26} {'actual':14} {'predicted':14} {'conf':>5}")
+
+    correct = 0
+    confident_total = 0
+    confident_correct = 0
+    for (description, actual), probs in zip(test_set, probabilities):
+        best = probs.argmax()
+        predicted = str(classes[best])
+        confidence = float(probs[best])
+        is_correct = predicted == actual
+        is_confident = confidence >= CONFIDENCE_THRESHOLD
+
+        correct += is_correct
+        if is_confident:
+            confident_total += 1
+            confident_correct += is_correct
+
+        marker = "ok" if is_correct else "WRONG"
+        flag = "" if is_confident else "  (unsure)"
+        print(f"  {description[:26]:26} {actual:14} {predicted:14} {confidence:5.2f}  {marker}{flag}")
+
+    accuracy = correct / len(test_set)
+    print(f"\n  Accuracy on real data: {correct}/{len(test_set)} = {accuracy:.0%}")
+    if confident_total:
+        print(f"  When the model was confident (>= {CONFIDENCE_THRESHOLD}): "
+              f"{confident_correct}/{confident_total} = {confident_correct / confident_total:.0%} correct")
+    print("  This is a small sample, so read it as a rough indicator.")
+    return accuracy
+
+
 def train(evaluate=True):
-    """Train the final model on all the data and save it to disk."""
+    """Train the final model on all the data (synthetic + real) and save it."""
     if evaluate:
         compare_models()
+        evaluate_on_real_data()
 
-    texts = [desc for desc, _ in TRAINING_DATA]
-    labels = [cat for _, cat in TRAINING_DATA]
+    examples = all_examples()
+    texts = [desc for desc, _ in examples]
+    labels = [cat for _, cat in examples]
 
     model = build_pipeline()
     model.fit(texts, labels)
     joblib.dump(model, MODEL_PATH)
+    print(f"\nFinal model trained on {len(texts)} examples and saved.")
     return model
 
 
