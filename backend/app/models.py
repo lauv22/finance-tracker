@@ -59,3 +59,16 @@ class SavingsGoal(Base):
     status = Column(String, default="active")   # active / completed / abandoned
 
     owner = relationship("User", back_populates="goals")
+
+
+class PasswordResetToken(Base):
+    """One row per reset link. Only a hash of the token is stored, never the token itself."""
+
+    __tablename__ = "password_reset_tokens"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
+    token_hash = Column(String, unique=True, index=True, nullable=False)
+    expires_at = Column(DateTime(timezone=True), nullable=False)
+    used_at = Column(DateTime(timezone=True), nullable=True)   # set once the link is used or cancelled
+    created_at = Column(DateTime(timezone=True), server_default=func.now())

@@ -41,6 +41,20 @@ class Token(BaseModel):
     token_type: str = "bearer"
 
 
+# ---------- Password reset ----------
+class ForgotPasswordRequest(BaseModel):
+    email: EmailStr
+
+
+class ResetPasswordRequest(BaseModel):
+    token: str = Field(min_length=10, max_length=200)
+    new_password: str = Field(min_length=8, max_length=72)
+
+
+class MessageOut(BaseModel):
+    message: str
+
+
 # ---------- Transaction ----------
 class TransactionCreate(BaseModel):
     amount: float = Field(gt=0, le=MAX_AMOUNT)
