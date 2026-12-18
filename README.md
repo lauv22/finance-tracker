@@ -16,7 +16,7 @@ A personal finance tracker with machine learning features: it guesses the catego
 - **Auto-categorization:** TF-IDF features with logistic regression predict a category from the description. The form only fills it in when the model is at least 50% confident, and you can always override it.
 - **Spending forecast:** three simple methods (last month, 3-month average, linear trend) are compared with a walk-forward backtest, and the one with the lowest error is used. It needs at least 3 complete months of history.
 
-Results so far: about 66% accuracy for the categorizer (5-fold cross-validation on 253 hand-written descriptions) and about 27% typical forecast error (on 6 months of generated sample data). Both come from synthetic data, so treat them as a baseline and not as proof of accuracy on real spending.
+Results so far: the categorizer scores about 66% in 5-fold cross-validation on 253 hand-written descriptions. Tested on 15 real descriptions it had never seen, it got 13 right (87%), and all 12 predictions it was confident about were correct. Both mistakes were low-confidence ones that the form would not have filled in. That sample is small and does not cover Rent or Entertainment, so treat it as a rough indicator. The forecast shows about 27% typical error on 6 months of generated sample data, so it is only a baseline.
 
 ## Tech stack
 
@@ -78,7 +78,14 @@ pip install -r requirements-dev.txt
 python -m pytest
 ```
 
-There are 104 tests, run against a throwaway in-memory database. They cover login, every CRUD route, input validation, CSV import, the budget and goal calculations, both ML features, and that one user can never read another user's data.
+There are 108 tests, run against a throwaway in-memory database. They cover login, every CRUD route, input validation, CSV import, the budget and goal calculations, both ML features, and that one user can never read another user's data.
+
+To re-run the model comparison and the real-description test:
+
+```bash
+cd backend
+python -m app.ml.categorizer
+```
 
 ## CSV format
 
@@ -92,7 +99,7 @@ date,description,amount,type
 
 ## Known limitations
 
-- The ML results come from synthetic data, as described above.
+- Most of the ML evidence comes from synthetic data: the categorizer's real-world test covers only 15 descriptions, and the forecast has only been tried on generated data.
 - The forecast has little history to learn from and cannot model seasonal spending.
 - Login tokens are kept in the browser's local storage, and there is no password reset, email verification or rate limiting.
 - Single currency (Rs.) and a fixed set of categories.
