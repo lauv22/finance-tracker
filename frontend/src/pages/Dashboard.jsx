@@ -72,6 +72,7 @@ function Dashboard() {
     return (
       <div className="app-shell">
         <div className="app-page">
+          <h1 className="sr-only">Dashboard</h1>
           <p className="empty">Loading...</p>
         </div>
       </div>
@@ -82,6 +83,7 @@ function Dashboard() {
     return (
       <div className="app-shell">
         <div className="app-page">
+          <h1 className="sr-only">Dashboard</h1>
           <p className="empty">Couldn't load your data. Check that the backend is running and refresh the page.</p>
         </div>
       </div>
@@ -97,8 +99,11 @@ function Dashboard() {
 
   // ---- Spending by category for the chosen period, biggest first ----
   const expenses = transactions.filter((t) => t.type === "expense");
-  // Every month that has spending, plus the current one, newest first
-  const periodMonths = [...new Set([...expenses.map((t) => t.date.slice(0, 7)), thisMonth])].sort().reverse();
+  // Earlier months that have spending, newest first (the current month has its own "This month" option)
+  const earlierMonths = [...new Set(expenses.map((t) => t.date.slice(0, 7)))]
+    .filter((m) => m !== thisMonth)
+    .sort()
+    .reverse();
   const periodExpenses =
     period === "all" ? expenses : expenses.filter((t) => t.date.slice(0, 7) === period);
   const periodTotal = periodExpenses.reduce((sum, t) => sum + t.amount, 0);
@@ -135,22 +140,19 @@ function Dashboard() {
   return (
     <div className="app-shell">
       <div className="app-page">
-        <div className="page-head">
-          <h1>Dashboard</h1>
-          <span className="page-note">Totals cover all your transactions.</span>
-        </div>
+        <h1 className="sr-only">Dashboard</h1>
 
         <section className="statement" aria-label="Totals">
           <div className="stat">
-            <div className="stat-label">Balance</div>
+            <div className="stat-label">Total balance</div>
             <div className={`stat-value ${balance < 0 ? "out" : ""}`}>{formatMoney(balance)}</div>
           </div>
           <div className="stat">
-            <div className="stat-label">Money in</div>
+            <div className="stat-label">Total money in</div>
             <div className="stat-value in">{formatMoney(income)}</div>
           </div>
           <div className="stat">
-            <div className="stat-label">Money out</div>
+            <div className="stat-label">Total money out</div>
             <div className="stat-value out">{formatMoney(expense)}</div>
           </div>
           <div className="stat">
@@ -185,10 +187,10 @@ function Dashboard() {
                   aria-label="Choose a period"
                 >
                   <option value="all">All time</option>
-                  {periodMonths.map((m) => (
+                  <option value={thisMonth}>This month</option>
+                  {earlierMonths.map((m) => (
                     <option key={m} value={m}>
                       {monthLabel(m)}
-                      {m === thisMonth ? " (this month)" : ""}
                     </option>
                   ))}
                 </select>

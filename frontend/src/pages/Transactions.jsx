@@ -1,21 +1,11 @@
 import { useState, useEffect, useRef } from "react";
 import api from "../api/axios";
+import { formatMoney, formatDate } from "../utils/format";
+import "../styles/app.js";
 
 const CATEGORIES = ["Food", "Rent", "Transport", "Shopping", "Entertainment", "Utilities", "Other"];
 
 const today = () => new Date().toISOString().split("T")[0];
-
-const cardStyle = {
-  border: "1px solid #e5e4e7",
-  borderRadius: "8px",
-  background: "#fff",
-};
-
-const inputStyle = {
-  padding: "8px",
-  width: "100%",
-  boxSizing: "border-box",
-};
 
 // Lets the user download an example file showing the expected CSV format
 function downloadTemplate() {
@@ -204,244 +194,217 @@ function Transactions() {
     const percent = Math.round(suggestion.confidence * 100);
 
     if (suggestion.confident && category === suggestion.category) {
-      return <span style={{ color: "#4f46e5" }}>✨ Auto-picked {suggestion.category} ({percent}% sure)</span>;
+      return <span className="accent">Auto-picked {suggestion.category} ({percent}% sure)</span>;
     }
     if (suggestion.confident) {
-      return <span style={{ color: "#666" }}>Model suggested {suggestion.category} ({percent}% sure)</span>;
+      return <span>Model suggested {suggestion.category} ({percent}% sure)</span>;
     }
-    return <span style={{ color: "#999" }}>Not sure. Best guess: {suggestion.category} ({percent}%)</span>;
+    return <span>Not sure. Best guess: {suggestion.category} ({percent}%)</span>;
   }
 
   const isEditing = editingId !== null;
 
   return (
-    <div
-      style={{
-        maxWidth: "1200px",
-        margin: "0 auto",
-        padding: "16px 20px",
-        // Fill the screen below the navbar so the page itself never scrolls
-        height: "calc(100vh - 57px)",
-        boxSizing: "border-box",
-        display: "flex",
-        flexDirection: "column",
-      }}
-    >
-      <h2 style={{ margin: "0 0 12px" }}>Transactions</h2>
+    <div className="app-shell">
+      <div className="app-page">
+        <h1 className="sr-only">Transactions</h1>
 
-      <div
-        style={{
-          display: "grid",
-          gridTemplateColumns: "340px 1fr",
-          gap: "16px",
-          flex: 1,
-          minHeight: 0,
-        }}
-      >
-        {/* ---------- Left column: add/edit form + CSV import ---------- */}
-        <div style={{ display: "flex", flexDirection: "column", gap: "12px", overflowY: "auto", minHeight: 0 }}>
-          <form
-            onSubmit={handleSubmit}
-            style={{
-              ...cardStyle,
-              padding: "14px",
-              borderColor: isEditing ? "#4f46e5" : "#e5e4e7",
-              background: isEditing ? "#eef2ff" : "#fff",
-            }}
-          >
-            <p style={{ margin: "0 0 10px", fontWeight: 600, color: isEditing ? "#4338ca" : "#08060d" }}>
-              {isEditing ? "Editing transaction" : "Add transaction"}
-            </p>
+        <div className="split">
+          {/* ---------- Left: add / edit form and CSV import ---------- */}
+          <div className="side">
+            <form onSubmit={handleSubmit} className={`panel form-panel ${isEditing ? "editing" : ""}`}>
+              <h2>{isEditing ? "Editing transaction" : "Add transaction"}</h2>
 
-            <input
-              type="number"
-              min="0.01"
-              step="0.01"
-              placeholder="Amount"
-              value={amount}
-              onChange={(e) => setAmount(e.target.value)}
-              required
-              style={{ ...inputStyle, marginBottom: "8px" }}
-            />
+              <div className="form-row">
+                <div className="field">
+                  <label htmlFor="tx-amount">Amount</label>
+                  <input
+                    id="tx-amount"
+                    className="control"
+                    type="number"
+                    min="0.01"
+                    step="0.01"
+                    placeholder="0"
+                    value={amount}
+                    onChange={(e) => setAmount(e.target.value)}
+                    required
+                  />
+                </div>
+                <div className="field">
+                  <label htmlFor="tx-date">Date</label>
+                  <input
+                    id="tx-date"
+                    className="control"
+                    type="date"
+                    value={date}
+                    onChange={(e) => setDate(e.target.value)}
+                    required
+                  />
+                </div>
+              </div>
 
-            <div style={{ display: "flex", gap: "8px", marginBottom: "8px" }}>
-              <select value={type} onChange={(e) => setType(e.target.value)} style={{ ...inputStyle, flex: 1 }}>
-                <option value="expense">Expense</option>
-                <option value="income">Income</option>
-              </select>
-              <select value={category} onChange={handleCategoryChange} style={{ ...inputStyle, flex: 1 }}>
-                {CATEGORIES.map((c) => (
-                  <option key={c} value={c}>{c}</option>
-                ))}
-              </select>
-            </div>
+              <div className="form-row">
+                <div className="field">
+                  <label htmlFor="tx-type">Type</label>
+                  <select id="tx-type" className="control" value={type} onChange={(e) => setType(e.target.value)}>
+                    <option value="expense">Expense</option>
+                    <option value="income">Income</option>
+                  </select>
+                </div>
+                <div className="field">
+                  <label htmlFor="tx-category">Category</label>
+                  <select
+                    id="tx-category"
+                    className="control"
+                    value={category}
+                    onChange={handleCategoryChange}
+                  >
+                    {CATEGORIES.map((c) => (
+                      <option key={c} value={c}>
+                        {c}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
 
-            <input
-              type="text"
-              placeholder="Description (try 'momos at new road')"
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              style={{ ...inputStyle, marginBottom: "4px" }}
-            />
-            <div style={{ fontSize: "12px", minHeight: "18px", marginBottom: "6px", textAlign: "left" }}>
-              {renderSuggestion()}
-            </div>
+              <div className="field">
+                <label htmlFor="tx-description">Description</label>
+                <input
+                  id="tx-description"
+                  className="control"
+                  type="text"
+                  placeholder="e.g. momos at new road"
+                  value={description}
+                  onChange={(e) => setDescription(e.target.value)}
+                />
+                <div className="hint-line">{renderSuggestion()}</div>
+              </div>
 
-            <input
-              type="date"
-              value={date}
-              onChange={(e) => setDate(e.target.value)}
-              required
-              style={{ ...inputStyle, marginBottom: "10px" }}
-            />
+              {error && <p className="form-error">{error}</p>}
 
-            {error && <p style={{ color: "red", fontSize: "13px", marginBottom: "8px" }}>{error}</p>}
-
-            <div style={{ display: "flex", gap: "8px" }}>
-              <button type="submit" style={{ padding: "8px 16px", flex: 1 }}>
-                {isEditing ? "Save Changes" : "Add Transaction"}
-              </button>
-              {isEditing && (
-                <button type="button" onClick={resetForm} style={{ padding: "8px 16px" }}>
-                  Cancel
+              <div className="form-actions">
+                <button type="submit" className="btn btn-primary">
+                  {isEditing ? "Save changes" : "Add transaction"}
                 </button>
-              )}
-            </div>
-          </form>
+                {isEditing && (
+                  <button type="button" className="btn" onClick={resetForm}>
+                    Cancel
+                  </button>
+                )}
+              </div>
+            </form>
 
-          {/* CSV import panel */}
-          <div style={{ ...cardStyle, padding: "14px" }}>
-            <p style={{ margin: "0 0 8px", fontWeight: 600 }}>Import from CSV</p>
-            <input
-              key={fileInputKey}
-              type="file"
-              accept=".csv"
-              onChange={(e) => setImportFile(e.target.files[0] || null)}
-              style={{ fontSize: "12px", width: "100%", marginBottom: "8px" }}
-            />
-            <div style={{ display: "flex", gap: "8px" }}>
-              <button
-                type="button"
-                onClick={handleImport}
-                disabled={!importFile || importing}
-                style={{ padding: "6px 14px", flex: 1 }}
-              >
-                {importing ? "Importing..." : "Import"}
-              </button>
-              <button type="button" onClick={downloadTemplate} style={{ padding: "6px 14px" }}>
-                Template
-              </button>
-            </div>
-            <p style={{ fontSize: "11px", color: "#666", marginTop: "6px", textAlign: "left" }}>
-              Columns: date, description, amount (optional: type, category). Missing categories are filled in by the model.
-            </p>
-
-            {importError && (
-              <p style={{ color: "red", fontSize: "12px", marginTop: "6px" }}>{importError}</p>
-            )}
-
-            {importResult && (
-              <div style={{ marginTop: "6px", fontSize: "12px", textAlign: "left" }}>
-                <p style={{ color: "#166534" }}>
-                  Imported {importResult.imported} transaction{importResult.imported === 1 ? "" : "s"}
-                  {importResult.skipped_duplicates > 0 &&
-                    ` · ${importResult.skipped_duplicates} duplicate(s) skipped`}
-                  {importResult.auto_categorized > 0 &&
-                    ` · ${importResult.auto_categorized} categorized by the model`}
-                  {importResult.defaulted_to_other > 0 &&
-                    ` · ${importResult.defaulted_to_other} unsure, set to Other`}
+            <details className="import">
+              <summary>Import from CSV</summary>
+              <div className="import-body">
+                <input
+                  key={fileInputKey}
+                  type="file"
+                  accept=".csv"
+                  onChange={(e) => setImportFile(e.target.files[0] || null)}
+                />
+                <div className="form-actions">
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    onClick={handleImport}
+                    disabled={!importFile || importing}
+                  >
+                    {importing ? "Importing..." : "Import"}
+                  </button>
+                  <button type="button" className="btn" onClick={downloadTemplate}>
+                    Template
+                  </button>
+                </div>
+                <p className="help">
+                  Columns: date, description, amount. Optional: type, category. Missing categories are filled in
+                  by the model.
                 </p>
-                {importResult.error_count > 0 && (
-                  <div style={{ color: "#b91c1c", marginTop: "4px" }}>
-                    <p>{importResult.error_count} row(s) skipped:</p>
-                    <ul style={{ margin: "2px 0 0 16px", padding: 0 }}>
-                      {importResult.errors.slice(0, 3).map((e) => (
-                        <li key={e.row}>Row {e.row}: {e.reason}</li>
-                      ))}
-                    </ul>
-                    {importResult.error_count > 3 && <p>...and {importResult.error_count - 3} more</p>}
+
+                {importError && <p className="form-error" style={{ marginTop: 8 }}>{importError}</p>}
+
+                {importResult && (
+                  <div className="import-result">
+                    <p className="ok">
+                      Imported {importResult.imported} transaction{importResult.imported === 1 ? "" : "s"}.
+                      {importResult.skipped_duplicates > 0 &&
+                        ` ${importResult.skipped_duplicates} duplicate(s) skipped.`}
+                      {importResult.auto_categorized > 0 &&
+                        ` ${importResult.auto_categorized} categorized by the model.`}
+                      {importResult.defaulted_to_other > 0 &&
+                        ` ${importResult.defaulted_to_other} unsure, set to Other.`}
+                    </p>
+                    {importResult.error_count > 0 && (
+                      <div className="bad">
+                        <p>{importResult.error_count} row(s) skipped:</p>
+                        <ul>
+                          {importResult.errors.slice(0, 3).map((e) => (
+                            <li key={e.row}>
+                              Row {e.row}: {e.reason}
+                            </li>
+                          ))}
+                        </ul>
+                        {importResult.error_count > 3 && <p>...and {importResult.error_count - 3} more</p>}
+                      </div>
+                    )}
                   </div>
                 )}
               </div>
-            )}
-          </div>
-        </div>
-
-        {/* ---------- Right column: the transaction list (scrolls inside its own panel) ---------- */}
-        <div style={{ ...cardStyle, display: "flex", flexDirection: "column", minHeight: 0 }}>
-          <div
-            style={{
-              padding: "12px 14px",
-              borderBottom: "1px solid #e5e4e7",
-              display: "flex",
-              justifyContent: "space-between",
-              alignItems: "baseline",
-            }}
-          >
-            <strong>All transactions</strong>
-            <span style={{ fontSize: "13px", color: "#666" }}>{transactions.length} total</span>
+            </details>
           </div>
 
-          <div style={{ overflowY: "auto", flex: 1 }}>
-            {loading ? (
-              <p style={{ padding: "14px" }}>Loading...</p>
-            ) : transactions.length === 0 ? (
-              <p style={{ padding: "14px" }}>No transactions yet.</p>
-            ) : (
-              <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "14px" }}>
-                <thead>
-                  <tr style={{ textAlign: "left" }}>
-                    {["Date", "Category", "Description", "Amount", ""].map((h) => (
-                      <th
-                        key={h}
-                        style={{
-                          padding: "8px 12px",
-                          position: "sticky",
-                          top: 0,
-                          background: "#f9fafb",
-                          borderBottom: "1px solid #e5e4e7",
-                        }}
-                      >
-                        {h}
+          {/* ---------- Right: the ledger ---------- */}
+          <section className="panel">
+            <div className="panel-head">
+              <h2>All transactions</h2>
+              <span className="panel-meta">{transactions.length} total</span>
+            </div>
+
+            <div className="table-scroll">
+              {loading ? (
+                <p className="empty">Loading...</p>
+              ) : transactions.length === 0 ? (
+                <p className="empty">No transactions yet. Add your first one on the left.</p>
+              ) : (
+                <table className="ledger-table">
+                  <thead>
+                    <tr>
+                      <th>Date</th>
+                      <th>Description</th>
+                      <th>Category</th>
+                      <th className="num">Money in</th>
+                      <th className="num">Money out</th>
+                      <th>
+                        <span className="sr-only">Actions</span>
                       </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {transactions.map((t) => (
-                    <tr
-                      key={t.id}
-                      style={{
-                        borderBottom: "1px solid #f0f0f2",
-                        background: t.id === editingId ? "#eef2ff" : "transparent",
-                      }}
-                    >
-                      <td style={{ padding: "7px 12px", whiteSpace: "nowrap" }}>{t.date}</td>
-                      <td style={{ padding: "7px 12px" }}>{t.category}</td>
-                      <td style={{ padding: "7px 12px" }}>{t.description || "-"}</td>
-                      <td
-                        style={{
-                          padding: "7px 12px",
-                          whiteSpace: "nowrap",
-                          color: t.type === "income" ? "green" : "red",
-                        }}
-                      >
-                        {t.type === "income" ? "+" : "-"}Rs. {Number(t.amount).toLocaleString()}
-                      </td>
-                      <td style={{ padding: "7px 12px", whiteSpace: "nowrap" }}>
-                        <button onClick={() => handleEdit(t)} style={{ padding: "3px 9px", marginRight: "6px" }}>
-                          Edit
-                        </button>
-                        <button onClick={() => handleDelete(t.id)} style={{ padding: "3px 9px" }}>
-                          Delete
-                        </button>
-                      </td>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            )}
-          </div>
+                  </thead>
+                  <tbody>
+                    {transactions.map((t) => (
+                      <tr key={t.id} className={t.id === editingId ? "editing" : ""}>
+                        <td className="nowrap">{formatDate(t.date)}</td>
+                        <td className="desc" title={t.description || ""}>
+                          {t.description || <span className="muted">No description</span>}
+                        </td>
+                        <td>{t.category}</td>
+                        <td className="num in">{t.type === "income" ? formatMoney(t.amount) : ""}</td>
+                        <td className="num out">{t.type === "expense" ? formatMoney(t.amount) : ""}</td>
+                        <td className="row-actions">
+                          <button type="button" className="btn-quiet" onClick={() => handleEdit(t)}>
+                            Edit
+                          </button>
+                          <button type="button" className="btn-quiet danger" onClick={() => handleDelete(t.id)}>
+                            Delete
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+            </div>
+          </section>
         </div>
       </div>
     </div>

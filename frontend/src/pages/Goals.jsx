@@ -1,20 +1,10 @@
 import { useState, useEffect } from "react";
 import api from "../api/axios";
+import { formatMoney, formatDate } from "../utils/format";
+import "../styles/app.js";
 
-const cardStyle = {
-  border: "1px solid #e5e4e7",
-  borderRadius: "8px",
-  background: "#fff",
-};
-
-const inputStyle = {
-  padding: "8px",
-  width: "100%",
-  boxSizing: "border-box",
-};
-
-const money = (v) => `Rs. ${Number(v).toLocaleString()}`;
 const today = () => new Date().toISOString().split("T")[0];
+const statusLabel = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
 function Goals() {
   const [goals, setGoals] = useState([]);
@@ -130,238 +120,184 @@ function Goals() {
   const isEditing = editingId !== null;
 
   return (
-    <div
-      style={{
-        maxWidth: "1200px",
-        margin: "0 auto",
-        padding: "16px 20px",
-        // Fill the screen below the navbar so the page itself never scrolls
-        height: "calc(100vh - 57px)",
-        boxSizing: "border-box",
-        display: "flex",
-        flexDirection: "column",
-      }}
-    >
-      <h2 style={{ margin: "0 0 12px" }}>Savings Goals</h2>
+    <div className="app-shell">
+      <div className="app-page">
+        <h1 className="sr-only">Savings goals</h1>
 
-      <div
-        style={{
-          display: "grid",
-          gridTemplateColumns: "340px 1fr",
-          gap: "16px",
-          flex: 1,
-          minHeight: 0,
-        }}
-      >
-        {/* ---------- Left column: create/edit form ---------- */}
-        <div style={{ overflowY: "auto", minHeight: 0 }}>
-          <form
-            onSubmit={handleSubmit}
-            style={{
-              ...cardStyle,
-              padding: "14px",
-              borderColor: isEditing ? "#4f46e5" : "#e5e4e7",
-              background: isEditing ? "#eef2ff" : "#fff",
-            }}
-          >
-            <p style={{ margin: "0 0 10px", fontWeight: 600, color: isEditing ? "#4338ca" : "#08060d" }}>
-              {isEditing ? "Editing goal" : "Create goal"}
-            </p>
+        <div className="split">
+          {/* ---------- Left: create / edit form ---------- */}
+          <div className="side">
+            <form onSubmit={handleSubmit} className={`panel form-panel ${isEditing ? "editing" : ""}`}>
+              <h2>{isEditing ? "Editing goal" : "Create goal"}</h2>
 
-            <input
-              type="text"
-              placeholder="Goal name (e.g. Pokhara Trip)"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              required
-              style={{ ...inputStyle, marginBottom: "8px" }}
-            />
+              <div className="field">
+                <label htmlFor="goal-name">Goal name</label>
+                <input
+                  id="goal-name"
+                  className="control"
+                  type="text"
+                  placeholder="e.g. Pokhara trip"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  required
+                />
+              </div>
 
-            <input
-              type="number"
-              min="1"
-              step="any"
-              placeholder="Target amount (Rs.)"
-              value={targetAmount}
-              onChange={(e) => setTargetAmount(e.target.value)}
-              required
-              style={{ ...inputStyle, marginBottom: "8px" }}
-            />
+              <div className="field">
+                <label htmlFor="goal-target">Target amount (Rs.)</label>
+                <input
+                  id="goal-target"
+                  className="control"
+                  type="number"
+                  min="1"
+                  step="any"
+                  placeholder="e.g. 8000"
+                  value={targetAmount}
+                  onChange={(e) => setTargetAmount(e.target.value)}
+                  required
+                />
+              </div>
 
-            <label style={{ display: "block", fontSize: "12px", color: "#666", marginBottom: "8px", textAlign: "left" }}>
-              Start date
-              <input
-                type="date"
-                value={startDate}
-                onChange={(e) => setStartDate(e.target.value)}
-                required
-                style={{ ...inputStyle, marginTop: "3px" }}
-              />
-            </label>
+              <div className="form-row">
+                <div className="field">
+                  <label htmlFor="goal-start">Start date</label>
+                  <input
+                    id="goal-start"
+                    className="control"
+                    type="date"
+                    value={startDate}
+                    onChange={(e) => setStartDate(e.target.value)}
+                    required
+                  />
+                </div>
+                <div className="field">
+                  <label htmlFor="goal-end">Target date</label>
+                  <input
+                    id="goal-end"
+                    className="control"
+                    type="date"
+                    value={targetDate}
+                    onChange={(e) => setTargetDate(e.target.value)}
+                    required
+                  />
+                </div>
+              </div>
 
-            <label style={{ display: "block", fontSize: "12px", color: "#666", marginBottom: "10px", textAlign: "left" }}>
-              Target date
-              <input
-                type="date"
-                value={targetDate}
-                onChange={(e) => setTargetDate(e.target.value)}
-                required
-                style={{ ...inputStyle, marginTop: "3px" }}
-              />
-            </label>
+              {error && <p className="form-error">{error}</p>}
 
-            {error && <p style={{ color: "red", fontSize: "13px", marginBottom: "8px" }}>{error}</p>}
-
-            <div style={{ display: "flex", gap: "8px" }}>
-              <button type="submit" style={{ padding: "8px 16px", flex: 1 }}>
-                {isEditing ? "Save Changes" : "Create Goal"}
-              </button>
-              {isEditing && (
-                <button type="button" onClick={resetForm} style={{ padding: "8px 16px" }}>
-                  Cancel
+              <div className="form-actions">
+                <button type="submit" className="btn btn-primary">
+                  {isEditing ? "Save changes" : "Create goal"}
                 </button>
-              )}
-            </div>
-          </form>
+                {isEditing && (
+                  <button type="button" className="btn" onClick={resetForm}>
+                    Cancel
+                  </button>
+                )}
+              </div>
+            </form>
 
-          <p style={{ fontSize: "12px", color: "#666", marginTop: "10px", textAlign: "left" }}>
-            The app works out how much to save each month from your target amount and dates, and
-            recalculates it every time you add a contribution.
-          </p>
-        </div>
-
-        {/* ---------- Right column: goal cards (scrolls inside its own panel) ---------- */}
-        <div style={{ ...cardStyle, display: "flex", flexDirection: "column", minHeight: 0 }}>
-          <div
-            style={{
-              padding: "12px 14px",
-              borderBottom: "1px solid #e5e4e7",
-              display: "flex",
-              justifyContent: "space-between",
-              alignItems: "center",
-              gap: "10px",
-            }}
-          >
-            <div>
-              <strong>Your goals</strong>
-              <span style={{ fontSize: "13px", color: "#666", marginLeft: "10px" }}>
-                {activeCount} active · {money(totalSaved)} saved of {money(totalTarget)}
-              </span>
-            </div>
-            <select
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-              style={{ padding: "6px" }}
-            >
-              <option value="all">All goals</option>
-              <option value="active">Active</option>
-              <option value="completed">Completed</option>
-            </select>
+            <p className="note">
+              The app works out how much to save each month from your target amount and dates, and recalculates
+              it every time you add a contribution.
+            </p>
           </div>
 
-          <div style={{ overflowY: "auto", flex: 1, padding: "12px" }}>
-            {loading ? (
-              <p>Loading...</p>
-            ) : visible.length === 0 ? (
-              <p>{goals.length === 0 ? "No savings goals yet. Create one on the left." : "No goals match this filter."}</p>
-            ) : (
-              <div
-                style={{
-                  display: "grid",
-                  gridTemplateColumns: "repeat(auto-fill, minmax(300px, 1fr))",
-                  gap: "12px",
-                }}
+          {/* ---------- Right: goal cards ---------- */}
+          <section className="panel">
+            <div className="panel-head">
+              <div>
+                <h2 style={{ display: "inline" }}>Your goals</h2>
+                <span className="panel-meta" style={{ marginLeft: 10 }}>
+                  {activeCount} active, {formatMoney(totalSaved)} saved of {formatMoney(totalTarget)}
+                </span>
+              </div>
+              <select
+                className="control compact"
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value)}
+                aria-label="Filter by status"
               >
-                {visible.map((g) => {
-                  const percent = Math.min((g.current_saved / g.target_amount) * 100, 100);
-                  const beingEdited = g.id === editingId;
-                  const completed = g.status === "completed";
+                <option value="all">All goals</option>
+                <option value="active">Active</option>
+                <option value="completed">Completed</option>
+              </select>
+            </div>
 
-                  return (
-                    <div
-                      key={g.id}
-                      style={{
-                        padding: "12px",
-                        border: beingEdited ? "1px solid #4f46e5" : "1px solid #e5e4e7",
-                        background: beingEdited ? "#eef2ff" : "#fff",
-                        borderRadius: "8px",
-                      }}
-                    >
-                      <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "8px" }}>
-                        <strong>{g.name}</strong>
-                        <span
-                          style={{
-                            fontSize: "12px",
-                            textTransform: "capitalize",
-                            color: completed ? "#166534" : "#666",
-                            background: completed ? "#dcfce7" : "#f3f4f6",
-                            padding: "2px 8px",
-                            borderRadius: "10px",
-                          }}
-                        >
-                          {g.status}
-                        </span>
-                      </div>
+            <div className="panel-body">
+              {loading ? (
+                <p className="empty" style={{ padding: 0 }}>Loading...</p>
+              ) : visible.length === 0 ? (
+                <p className="empty" style={{ padding: 0 }}>
+                  {goals.length === 0
+                    ? "No savings goals yet. Create one on the left."
+                    : "No goals match this filter."}
+                </p>
+              ) : (
+                <div className="card-grid">
+                  {visible.map((g) => {
+                    const percent = Math.min((g.current_saved / g.target_amount) * 100, 100);
+                    const completed = g.status === "completed";
 
-                      <div style={{ background: "#eee", borderRadius: "4px", height: "8px", overflow: "hidden" }}>
-                        <div
-                          style={{
-                            width: `${percent}%`,
-                            background: completed ? "#10b981" : "#4f46e5",
-                            height: "100%",
-                          }}
-                        />
-                      </div>
-                      <div
-                        style={{
-                          display: "flex",
-                          justifyContent: "space-between",
-                          marginTop: "6px",
-                          fontSize: "13px",
-                          color: "#666",
-                        }}
-                      >
-                        <span>{money(g.current_saved)} of {money(g.target_amount)}</span>
-                        <span>{percent.toFixed(0)}%</span>
-                      </div>
-                      <p style={{ fontSize: "13px", color: "#666", marginTop: "4px", textAlign: "left" }}>
-                        By {g.target_date}
-                        {!completed && ` · ${money(g.monthly_contribution)}/month needed`}
-                      </p>
+                    return (
+                      <div key={g.id} className={`item-card ${g.id === editingId ? "editing" : ""}`}>
+                        <div className="item-top">
+                          <span className="item-name">{g.name}</span>
+                          <span className={`badge ${completed ? "done" : ""}`}>{statusLabel(g.status)}</span>
+                        </div>
 
-                      {g.status === "active" && (
-                        <div style={{ display: "flex", gap: "6px", marginTop: "8px" }}>
-                          <input
-                            type="number"
-                            min="1"
-                            step="any"
-                            placeholder="Amount"
-                            value={contributionAmount[g.id] || ""}
-                            onChange={(e) =>
-                              setContributionAmount((prev) => ({ ...prev, [g.id]: e.target.value }))
-                            }
-                            style={{ flex: 1, padding: "6px", minWidth: 0 }}
-                          />
-                          <button onClick={() => handleContribute(g.id)} style={{ padding: "6px 12px" }}>
-                            Contribute
+                        <div>
+                          <span className="item-figure">{formatMoney(g.current_saved)}</span>{" "}
+                          <span className="item-sub">of {formatMoney(g.target_amount)}</span>
+                        </div>
+
+                        <div className={`meter ${completed ? "done" : ""}`}>
+                          <span style={{ width: `${percent}%` }} />
+                        </div>
+
+                        <div className="item-line">
+                          <span>
+                            {completed ? "Goal reached" : `Needs ${formatMoney(g.monthly_contribution)} a month`}
+                          </span>
+                          <span>{percent.toFixed(0)}%</span>
+                        </div>
+                        <div className="item-sub">Target date: {formatDate(g.target_date)}</div>
+
+                        {g.status === "active" && (
+                          <div className="contribute">
+                            <input
+                              className="control"
+                              type="number"
+                              min="1"
+                              step="any"
+                              placeholder="Amount"
+                              aria-label={`Contribution to ${g.name}`}
+                              value={contributionAmount[g.id] || ""}
+                              onChange={(e) =>
+                                setContributionAmount((prev) => ({ ...prev, [g.id]: e.target.value }))
+                              }
+                            />
+                            <button type="button" className="btn" onClick={() => handleContribute(g.id)}>
+                              Contribute
+                            </button>
+                          </div>
+                        )}
+
+                        <div className="item-actions">
+                          <button type="button" className="btn-quiet" onClick={() => handleEdit(g)}>
+                            Edit
+                          </button>
+                          <button type="button" className="btn-quiet danger" onClick={() => handleDelete(g.id)}>
+                            Delete
                           </button>
                         </div>
-                      )}
-
-                      <div style={{ marginTop: "8px", display: "flex", gap: "6px" }}>
-                        <button onClick={() => handleEdit(g)} style={{ padding: "3px 9px" }}>
-                          Edit
-                        </button>
-                        <button onClick={() => handleDelete(g.id)} style={{ padding: "3px 9px" }}>
-                          Delete
-                        </button>
                       </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </section>
         </div>
       </div>
     </div>
