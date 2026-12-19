@@ -1,35 +1,58 @@
 import { useState, useEffect } from "react";
+import { Link } from "react-router-dom";
 import {
-  BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer,
-  PieChart, Pie, Cell, Legend, CartesianGrid,
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  Tooltip,
+  ResponsiveContainer,
+  Legend,
+  CartesianGrid,
 } from "recharts";
 import api from "../api/axios";
+import { formatMoney, compactMoney } from "../utils/format";
+import "../styles/app.js";
 
-const COLORS = ["#4f46e5", "#06b6d4", "#f59e0b", "#ef4444", "#10b981", "#8b5cf6", "#ec4899"];
+// Chart colors (the same values as in app.css)
+const MUTED = "#66707d";
+const RULE = "#dde3df";
+const BLUE = "#284b9a";
+const GREEN = "#187a3c";
+const RED = "#b42318";
+const GREY = "#c9d0cc";
 
-const cardStyle = {
-  padding: "12px 16px",
-  border: "1px solid #e5e4e7",
-  borderRadius: "8px",
-  background: "#fff",
-};
-
-const money = (v) => `Rs. ${Number(v).toLocaleString()}`;
-const thousands = (v) => (v >= 1000 ? `${v / 1000}k` : v);
+const AXIS_TICK = { fontSize: 12, fill: MUTED };
+const TOOLTIP_STYLE = { border: `1px solid ${RULE}`, borderRadius: 8, fontSize: 13, boxShadow: "none" };
+const CURSOR = { fill: "rgba(28, 36, 48, 0.05)" };
+const PERIOD_SELECT_STYLE = { width: "auto", padding: "4px 8px", fontSize: 13 };
 
 // "2026-12" -> "December 2026"
 function monthLabel(ym) {
   const [y, m] = ym.split("-");
-  return new Date(Number(y), Number(m) - 1).toLocaleString("en-US", {
-    month: "long",
-    year: "numeric",
-  });
+  return new Date(Number(y), Number(m) - 1).toLocaleString("en-US", { month: "long", year: "numeric" });
+}
+
+// "2026-12" -> "Dec ’26"
+function monthShort(ym) {
+  const [y, m] = ym.split("-");
+  const name = new Date(Number(y), Number(m) - 1).toLocaleString("en-US", { month: "short" });
+  return `${name} ’${y.slice(2)}`;
+}
+
+// The current month as "2026-12", using the computer's own date
+function currentMonthKey() {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
 }
 
 function Dashboard() {
   const [transactions, setTransactions] = useState([]);
   const [forecast, setForecast] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
+  // Which period the "Spending by category" panel shows: "all" or a month like "2026-12"
+  const [period, setPeriod] = useState("all");
 
   useEffect(() => {
     Promise.all([
@@ -41,153 +64,228 @@ function Dashboard() {
         setTransactions(txRes.data);
         setForecast(fcRes ? fcRes.data : null);
       })
+      .catch(() => setLoadFailed(true))
       .finally(() => setLoading(false));
   }, []);
 
-  if (loading) return <div style={{ padding: "40px" }}>Loading...</div>;
-
-  const totalIncome = transactions
-    .filter((t) => t.type === "income")
-    .reduce((sum, t) => sum + t.amount, 0);
-
-  const totalExpense = transactions
-    .filter((t) => t.type === "expense")
-    .reduce((sum, t) => sum + t.amount, 0);
-
-  const balance = totalIncome - totalExpense;
-
-  // Expenses grouped by category (pie chart)
-  const categoryTotals = {};
-  transactions
-    .filter((t) => t.type === "expense")
-    .forEach((t) => {
-      categoryTotals[t.category] = (categoryTotals[t.category] || 0) + t.amount;
-    });
-  const pieData = Object.entries(categoryTotals).map(([name, value]) => ({ name, value }));
-
-  // Income vs expense grouped by month (bar chart)
-  const monthlyTotals = {};
-  transactions.forEach((t) => {
-    const month = t.date.slice(0, 7);
-    if (!monthlyTotals[month]) monthlyTotals[month] = { month, income: 0, expense: 0 };
-    monthlyTotals[month][t.type] += t.amount;
-  });
-  const barData = Object.values(monthlyTotals).sort((a, b) => a.month.localeCompare(b.month));
-
-  const forecastReady = forecast && forecast.ready;
-  const errorPct = forecastReady ? forecast.backtest?.[forecast.method]?.error_pct : null;
-
-  return (
-    <div style={{ maxWidth: "1200px", margin: "0 auto", padding: "16px 20px" }}>
-      <h2 style={{ margin: "0 0 12px" }}>Dashboard</h2>
-
-      {/* Summary cards */}
-      <div
-        style={{
-          display: "grid",
-          gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))",
-          gap: "12px",
-          marginBottom: "16px",
-        }}
-      >
-        <div style={cardStyle}>
-          <p style={{ color: "#666", fontSize: "13px" }}>Balance</p>
-          <h3 style={{ margin: "2px 0 0", color: balance >= 0 ? "green" : "red" }}>
-            Rs. {balance.toFixed(2)}
-          </h3>
-        </div>
-        <div style={cardStyle}>
-          <p style={{ color: "#666", fontSize: "13px" }}>Total Income</p>
-          <h3 style={{ margin: "2px 0 0", color: "green" }}>Rs. {totalIncome.toFixed(2)}</h3>
-        </div>
-        <div style={cardStyle}>
-          <p style={{ color: "#666", fontSize: "13px" }}>Total Expense</p>
-          <h3 style={{ margin: "2px 0 0", color: "red" }}>Rs. {totalExpense.toFixed(2)}</h3>
-        </div>
-        <div style={{ ...cardStyle, borderColor: "#c7d2fe", background: "#eef2ff" }}>
-          <p style={{ color: "#4338ca", fontSize: "13px" }}>
-            {forecastReady ? `Forecast spend · ${monthLabel(forecast.forecast_month)}` : "Forecast spend"}
-          </p>
-          {forecastReady ? (
-            <h3 style={{ margin: "2px 0 0", color: "#4338ca" }}>{money(forecast.total_forecast)}</h3>
-          ) : (
-            <p style={{ margin: "6px 0 0", fontSize: "13px", color: "#666" }}>Not enough history yet</p>
-          )}
+  if (loading) {
+    return (
+      <div className="app-shell">
+        <div className="app-page">
+          <p className="empty">Loading...</p>
         </div>
       </div>
+    );
+  }
 
-      {transactions.length === 0 ? (
-        <p>No transactions yet. Add some to see your charts here.</p>
-      ) : (
-        <div
-          style={{
-            display: "grid",
-            gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))",
-            gap: "12px",
-          }}
-        >
-          {/* Panel 1: spending by category */}
-          <div style={cardStyle}>
-            <h4 style={{ margin: "0 0 4px", fontSize: "15px" }}>Spending by Category</h4>
-            <ResponsiveContainer width="100%" height={210}>
-              <PieChart>
-                <Pie data={pieData} dataKey="value" nameKey="name" outerRadius={65}>
-                  {pieData.map((_, index) => (
-                    <Cell key={index} fill={COLORS[index % COLORS.length]} />
-                  ))}
-                </Pie>
-                <Tooltip formatter={money} />
-                <Legend wrapperStyle={{ fontSize: 12 }} />
-              </PieChart>
-            </ResponsiveContainer>
+  if (loadFailed) {
+    return (
+      <div className="app-shell">
+        <div className="app-page">
+          <p className="empty">Couldn't load your data. Check that the backend is running and refresh the page.</p>
+        </div>
+      </div>
+    );
+  }
+
+  const thisMonth = currentMonthKey();
+
+  // ---- Totals (all time) ----
+  const income = transactions.filter((t) => t.type === "income").reduce((sum, t) => sum + t.amount, 0);
+  const expense = transactions.filter((t) => t.type === "expense").reduce((sum, t) => sum + t.amount, 0);
+  const balance = income - expense;
+
+  // ---- Spending by category for the chosen period, biggest first ----
+  const expenses = transactions.filter((t) => t.type === "expense");
+  // Every month that has spending, plus the current one, newest first
+  const periodMonths = [...new Set([...expenses.map((t) => t.date.slice(0, 7)), thisMonth])].sort().reverse();
+  const periodExpenses =
+    period === "all" ? expenses : expenses.filter((t) => t.date.slice(0, 7) === period);
+  const periodTotal = periodExpenses.reduce((sum, t) => sum + t.amount, 0);
+
+  const byCategory = {};
+  periodExpenses.forEach((t) => {
+    byCategory[t.category] = (byCategory[t.category] || 0) + t.amount;
+  });
+  const categoryRows = Object.entries(byCategory)
+    .map(([name, value]) => ({
+      name,
+      value,
+      share: periodTotal > 0 ? Math.round((value / periodTotal) * 100) : 0,
+    }))
+    .sort((a, b) => b.value - a.value);
+  const biggest = categoryRows.length ? categoryRows[0].value : 0;
+
+  let noSpendingText = "No expenses yet.";
+  if (period === thisMonth) noSpendingText = "No expenses yet this month.";
+  else if (period !== "all") noSpendingText = `No expenses in ${monthLabel(period)}.`;
+
+  // ---- Money in and out by month ----
+  const byMonth = {};
+  transactions.forEach((t) => {
+    const month = t.date.slice(0, 7);
+    if (!byMonth[month]) byMonth[month] = { month, label: monthShort(month), income: 0, expense: 0 };
+    byMonth[month][t.type] += t.amount;
+  });
+  const monthRows = Object.values(byMonth).sort((a, b) => a.month.localeCompare(b.month));
+
+  // ---- Forecast ----
+  const forecastReady = forecast && forecast.ready;
+
+  return (
+    <div className="app-shell">
+      <div className="app-page">
+        <div className="page-head">
+          <h1>Dashboard</h1>
+          <span className="page-note">Totals cover all your transactions.</span>
+        </div>
+
+        <section className="statement" aria-label="Totals">
+          <div className="stat">
+            <div className="stat-label">Balance</div>
+            <div className={`stat-value ${balance < 0 ? "out" : ""}`}>{formatMoney(balance)}</div>
           </div>
-
-          {/* Panel 2: income vs expense by month */}
-          <div style={cardStyle}>
-            <h4 style={{ margin: "0 0 4px", fontSize: "15px" }}>Income vs Expense by Month</h4>
-            <ResponsiveContainer width="100%" height={210}>
-              <BarChart data={barData}>
-                <XAxis dataKey="month" tick={{ fontSize: 11 }} />
-                <YAxis tick={{ fontSize: 11 }} tickFormatter={thousands} />
-                <Tooltip formatter={money} />
-                <Legend wrapperStyle={{ fontSize: 12 }} />
-                <Bar dataKey="income" fill="#10b981" />
-                <Bar dataKey="expense" fill="#ef4444" />
-              </BarChart>
-            </ResponsiveContainer>
+          <div className="stat">
+            <div className="stat-label">Money in</div>
+            <div className="stat-value in">{formatMoney(income)}</div>
           </div>
-
-          {/* Panel 3: forecast by category */}
-          <div style={cardStyle}>
-            <h4 style={{ margin: "0 0 4px", fontSize: "15px" }}>Forecast by Category</h4>
+          <div className="stat">
+            <div className="stat-label">Money out</div>
+            <div className="stat-value out">{formatMoney(expense)}</div>
+          </div>
+          <div className="stat">
+            <div className="stat-label">
+              {forecastReady ? `Forecast for ${monthLabel(forecast.forecast_month)}` : "Forecast for next month"}
+            </div>
             {forecastReady ? (
-              <>
-                <ResponsiveContainer width="100%" height={190}>
-                  <BarChart layout="vertical" data={forecast.categories} margin={{ left: 0, right: 10 }}>
-                    <CartesianGrid horizontal={false} strokeDasharray="3 3" />
-                    <XAxis type="number" tick={{ fontSize: 11 }} tickFormatter={thousands} />
-                    <YAxis type="category" dataKey="category" width={90} interval={0} tick={{ fontSize: 11 }} />
-                    <Tooltip formatter={money} />
-                    <Legend wrapperStyle={{ fontSize: 12 }} />
-                    <Bar dataKey="last_month" name="Last month" fill="#d1d5db" />
-                    <Bar dataKey="forecast" name="Forecast" fill="#4f46e5" />
-                  </BarChart>
-                </ResponsiveContainer>
-                <p style={{ fontSize: "12px", color: "#666" }}>
-                  Method: {forecast.method_label}
-                  {errorPct != null && ` · typical past error ≈ ${errorPct}%`}
-                </p>
-              </>
+              <div className="stat-value accent">{formatMoney(forecast.total_forecast)}</div>
             ) : (
-              <p style={{ fontSize: "14px", color: "#666", marginTop: "20px" }}>
-                {forecast && forecast.months_needed
-                  ? `The forecast needs ${forecast.months_needed} complete months of transactions. You have ${forecast.months_available} so far.`
-                  : "Forecast unavailable right now."}
-              </p>
+              <div className="stat-note">Needs 3 complete months of data</div>
             )}
           </div>
-        </div>
-      )}
+        </section>
+
+        {transactions.length === 0 ? (
+          <section className="panel">
+            <p className="empty">
+              No transactions yet. <Link to="/transactions">Add your first one</Link> to see your charts here.
+            </p>
+          </section>
+        ) : (
+          <div className="dash-grid">
+            {/* Panel 1: spending by category, for all time or one month */}
+            <section className="panel">
+              <div className="panel-head">
+                <h2>Spending by category</h2>
+                <select
+                  className="control"
+                  style={PERIOD_SELECT_STYLE}
+                  value={period}
+                  onChange={(e) => setPeriod(e.target.value)}
+                  aria-label="Choose a period"
+                >
+                  <option value="all">All time</option>
+                  {periodMonths.map((m) => (
+                    <option key={m} value={m}>
+                      {monthLabel(m)}
+                      {m === thisMonth ? " (this month)" : ""}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="panel-body">
+                {categoryRows.length === 0 ? (
+                  <p className="empty">{noSpendingText}</p>
+                ) : (
+                  <ul className="rank">
+                    {categoryRows.map((row) => (
+                      <li key={row.name}>
+                        <div className="rank-line">
+                          <span>
+                            {row.name}
+                            <span className="rank-share">{row.share}%</span>
+                          </span>
+                          <span className="rank-amount">{formatMoney(row.value)}</span>
+                        </div>
+                        <div className="rank-bar">
+                          <span style={{ width: `${(row.value / biggest) * 100}%` }} />
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            </section>
+
+            {/* Panel 2: money in and out by month */}
+            <section className="panel">
+              <div className="panel-head">
+                <h2>Money in and out by month</h2>
+              </div>
+              <div className="chart-box" style={{ marginBottom: 10 }}>
+                <div className="chart-fill">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={monthRows} margin={{ top: 8, right: 8, left: 0, bottom: 0 }} barGap={2}>
+                      <CartesianGrid vertical={false} stroke={RULE} />
+                      <XAxis dataKey="label" tick={AXIS_TICK} tickLine={false} axisLine={{ stroke: RULE }} />
+                      <YAxis tick={AXIS_TICK} tickLine={false} axisLine={false} tickFormatter={compactMoney} width={44} />
+                      <Tooltip formatter={(v) => formatMoney(v)} cursor={CURSOR} contentStyle={TOOLTIP_STYLE} />
+                      <Legend iconType="square" iconSize={10} wrapperStyle={{ fontSize: 12 }} />
+                      <Bar dataKey="income" name="Money in" fill={GREEN} radius={[3, 3, 0, 0]} maxBarSize={26} />
+                      <Bar dataKey="expense" name="Money out" fill={RED} radius={[3, 3, 0, 0]} maxBarSize={26} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              </div>
+            </section>
+
+            {/* Panel 3: forecast by category */}
+            <section className="panel">
+              <div className="panel-head">
+                <h2>Forecast by category</h2>
+                {forecastReady && <span className="panel-meta">{monthLabel(forecast.forecast_month)}</span>}
+              </div>
+              {forecastReady ? (
+                <div className="chart-box" style={{ marginBottom: 10 }}>
+                  <div className="chart-fill">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <BarChart
+                        layout="vertical"
+                        data={forecast.categories}
+                        margin={{ top: 4, right: 12, left: 0, bottom: 0 }}
+                        barGap={2}
+                        barCategoryGap="22%"
+                      >
+                        <CartesianGrid horizontal={false} stroke={RULE} />
+                        <XAxis type="number" tick={AXIS_TICK} tickLine={false} axisLine={false} tickFormatter={compactMoney} />
+                        <YAxis
+                          type="category"
+                          dataKey="category"
+                          width={92}
+                          interval={0}
+                          tick={AXIS_TICK}
+                          tickLine={false}
+                          axisLine={false}
+                        />
+                        <Tooltip formatter={(v) => formatMoney(v)} cursor={CURSOR} contentStyle={TOOLTIP_STYLE} />
+                        <Legend iconType="square" iconSize={10} wrapperStyle={{ fontSize: 12 }} />
+                        <Bar dataKey="last_month" name="Last month" fill={GREY} radius={[0, 3, 3, 0]} maxBarSize={10} />
+                        <Bar dataKey="forecast" name="Forecast" fill={BLUE} radius={[0, 3, 3, 0]} maxBarSize={10} />
+                      </BarChart>
+                    </ResponsiveContainer>
+                  </div>
+                </div>
+              ) : (
+                <p className="empty">
+                  {forecast && forecast.months_needed
+                    ? `The forecast needs ${forecast.months_needed} complete months of transactions. You have ${forecast.months_available} so far.`
+                    : "The forecast isn't available right now."}
+                </p>
+              )}
+            </section>
+          </div>
+        )}
+      </div>
     </div>
   );
 }

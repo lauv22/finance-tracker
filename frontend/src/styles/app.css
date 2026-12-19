@@ -1,0 +1,367 @@
+/* Shared styles for Dashboard, Transactions, Budgets and Goals.
+   Everything lives under .app-shell so it never affects the login pages. */
+
+.app-shell {
+  --paper: #f5f7f4;
+  --surface: #ffffff;
+  --ink: #1c2430;
+  --muted: #66707d;
+  --rule: #dde3df;
+  --field-border: #c4ccc7;
+  --blue: #284b9a;
+  --blue-dark: #1d3874;
+  --blue-tint: #eef2fa;
+  --green: #187a3c;
+  --red: #b42318;
+  --amber: #b7791f;
+
+  min-height: calc(100vh - 57px);
+  min-height: calc(100dvh - 57px);
+  background: var(--paper);
+  color: var(--ink);
+  font-family: "Public Sans", system-ui, "Segoe UI", sans-serif;
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+/* The page fills the screen below the navbar (57px), so nothing needs scrolling */
+.app-shell .app-page {
+  box-sizing: border-box;
+  max-width: 1200px;
+  height: calc(100vh - 57px);
+  height: calc(100dvh - 57px);
+  margin: 0 auto;
+  padding: 16px 24px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.app-shell h1,
+.app-shell h2,
+.app-shell h3 {
+  margin: 0;
+  font-family: inherit;
+  color: var(--ink);
+}
+
+.app-shell .page-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.app-shell .page-head h1 {
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+}
+
+.app-shell .page-note {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+/* ---------- Panels ---------- */
+.app-shell .panel {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: 10px;
+}
+
+.app-shell .panel-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--rule);
+}
+
+.app-shell .panel-head h2 {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.app-shell .panel-meta {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.app-shell .panel-body {
+  flex: 1;
+  min-height: 0;
+  padding: 14px 16px;
+  overflow-y: auto;
+}
+
+.app-shell .panel-foot {
+  padding: 8px 16px 12px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.app-shell .empty {
+  padding: 20px 16px;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.app-shell .empty a {
+  color: var(--blue);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.app-shell .empty a:hover {
+  text-decoration: underline;
+}
+
+/* ---------- Statement strip (the row of totals) ---------- */
+.app-shell .statement {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: 10px;
+}
+
+.app-shell .stat {
+  padding: 14px 20px;
+  border-left: 1px solid var(--rule);
+}
+
+.app-shell .stat:first-child {
+  border-left: none;
+}
+
+.app-shell .stat-label {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.app-shell .stat-value {
+  margin-top: 2px;
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+}
+
+.app-shell .stat-value.in {
+  color: var(--green);
+}
+
+.app-shell .stat-value.out {
+  color: var(--red);
+}
+
+.app-shell .stat-value.accent {
+  color: var(--blue);
+}
+
+.app-shell .stat-note {
+  margin-top: 6px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+/* ---------- Dashboard grid and charts ---------- */
+.app-shell .dash-grid {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.app-shell .chart-box {
+  position: relative;
+  flex: 1;
+  min-height: 180px;
+  margin: 10px 10px 0 4px;
+}
+
+.app-shell .chart-fill {
+  position: absolute;
+  inset: 0;
+}
+
+/* Ranked list with bars (spending by category) */
+.app-shell .rank {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.app-shell .rank-line {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 14px;
+}
+
+.app-shell .rank-share {
+  margin-left: 6px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.app-shell .rank-amount {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.app-shell .rank-bar {
+  height: 6px;
+  margin-top: 5px;
+  background: #e9edeb;
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.app-shell .rank-bar span {
+  display: block;
+  height: 100%;
+  background: var(--blue);
+  border-radius: 3px;
+}
+
+/* ---------- Buttons (used by the next pages) ---------- */
+.app-shell .btn {
+  padding: 8px 14px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--field-border);
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.app-shell .btn:hover:not(:disabled) {
+  background: var(--paper);
+}
+
+.app-shell .btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.app-shell .btn-primary {
+  color: #ffffff;
+  background: var(--blue);
+  border-color: var(--blue);
+}
+
+.app-shell .btn-primary:hover:not(:disabled) {
+  background: var(--blue-dark);
+  border-color: var(--blue-dark);
+}
+
+.app-shell .btn-small {
+  padding: 4px 10px;
+  font-size: 13px;
+}
+
+/* ---------- Form fields (used by the next pages) ---------- */
+.app-shell .field {
+  margin-bottom: 12px;
+  text-align: left;
+}
+
+.app-shell .field label {
+  display: block;
+  margin-bottom: 5px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.app-shell .control {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 8px 10px;
+  font: inherit;
+  font-size: 14px;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--field-border);
+  border-radius: 6px;
+}
+
+.app-shell .control:focus {
+  outline: 2px solid var(--blue);
+  outline-offset: 1px;
+  border-color: var(--blue);
+}
+
+/* ---------- Progress bars (used by the next pages) ---------- */
+.app-shell .meter {
+  height: 8px;
+  background: #e9edeb;
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.app-shell .meter > span {
+  display: block;
+  height: 100%;
+  background: var(--blue);
+  border-radius: 4px;
+}
+
+.app-shell .meter.warn > span {
+  background: var(--amber);
+}
+
+.app-shell .meter.over > span {
+  background: var(--red);
+}
+
+.app-shell .meter.done > span {
+  background: var(--green);
+}
+
+.app-shell a:focus-visible,
+.app-shell button:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+
+/* ---------- Narrower screens: stack things, let the page scroll ---------- */
+@media (max-width: 960px) {
+  .app-shell .app-page {
+    height: auto;
+    min-height: calc(100vh - 57px);
+  }
+
+  .app-shell .statement {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .app-shell .stat:nth-child(odd) {
+    border-left: none;
+  }
+
+  .app-shell .stat:nth-child(n + 3) {
+    border-top: 1px solid var(--rule);
+  }
+
+  .app-shell .dash-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .app-shell .dash-grid .panel {
+    min-height: 320px;
+  }
+}

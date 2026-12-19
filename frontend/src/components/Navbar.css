@@ -1,4 +1,11 @@
 .navbar {
+  --ink: #1c2430;
+  --muted: #66707d;
+  --rule: #dde3df;
+  --paper: #f5f7f4;
+  --blue: #284b9a;
+  --blue-tint: #eef2fa;
+
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -6,116 +13,190 @@
   box-sizing: border-box;
   padding: 0 24px;
   background: #ffffff;
-  border-bottom: 1px solid #e5e4e7;
+  border-bottom: 1px solid var(--rule);
   position: sticky;
   top: 0;
-  z-index: 10;
+  z-index: 20;
+  font-family: "Public Sans", system-ui, "Segoe UI", sans-serif;
+  font-size: 15px;
 }
 
-.navbar-left {
+.navbar .navbar-left {
   display: flex;
-  align-items: center;
+  align-items: stretch;
   gap: 28px;
+  height: 100%;
 }
 
-.brand {
+.navbar .brand {
   display: flex;
   align-items: center;
-  gap: 8px;
-  font-size: 18px;
+  font-size: 20px;
   font-weight: 700;
-  color: #08060d;
+  letter-spacing: -0.01em;
+  color: var(--blue);
   text-decoration: none;
 }
 
-.brand-mark {
-  width: 28px;
-  height: 28px;
-  border-radius: 8px;
-  background: #4f46e5;
-  color: #ffffff;
+.navbar .nav-links {
   display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 15px;
-  font-weight: 700;
-}
-
-.nav-links {
-  display: flex;
+  align-items: stretch;
   gap: 4px;
 }
 
-.nav-link {
-  padding: 7px 14px;
-  border-radius: 6px;
-  color: #4b5563;
+.navbar .nav-link {
+  display: flex;
+  align-items: center;
+  padding: 0 14px;
   font-size: 14.5px;
   font-weight: 500;
+  color: var(--muted);
   text-decoration: none;
-  transition: background 0.15s, color 0.15s;
+  transition: color 0.15s;
 }
 
-.nav-link:hover {
-  background: #f3f4f6;
-  color: #08060d;
+.navbar .nav-link:hover {
+  color: var(--ink);
 }
 
 /* React Router adds the "active" class to the link for the current page */
-.nav-link.active {
-  background: #eef2ff;
-  color: #4338ca;
+.navbar .nav-link.active {
+  color: var(--blue);
+  box-shadow: inset 0 -2px 0 var(--blue);
 }
 
-.navbar-right {
+/* ---------- User menu ---------- */
+.navbar .user-wrap {
+  position: relative;
   display: flex;
   align-items: center;
-  gap: 12px;
+  height: 100%;
 }
 
-.user-chip {
+.navbar .user-button {
   display: flex;
   align-items: center;
   gap: 8px;
+  padding: 5px 8px 5px 6px;
+  font: inherit;
+  font-size: 14px;
+  color: var(--ink);
+  background: none;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  cursor: pointer;
 }
 
-.avatar {
-  width: 30px;
-  height: 30px;
-  border-radius: 50%;
-  background: #e0e7ff;
-  color: #4338ca;
+.navbar .user-button:hover,
+.navbar .user-button[aria-expanded="true"] {
+  background: var(--paper);
+}
+
+.navbar .avatar {
+  width: 28px;
+  height: 28px;
   display: flex;
   align-items: center;
   justify-content: center;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--blue);
+  background: var(--blue-tint);
+  border-radius: 50%;
+}
+
+.navbar .chevron {
+  color: var(--muted);
+  transition: transform 0.15s;
+}
+
+.navbar .chevron.open {
+  transform: rotate(180deg);
+}
+
+/* The menu starts right under the button with a small invisible gap, so the pointer
+   can travel from the button to the menu without the menu closing */
+.navbar .user-menu {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  padding-top: 4px;
+  z-index: 30;
+}
+
+.navbar .user-menu-card {
+  min-width: 220px;
+  max-width: 280px;
+  overflow: hidden;
+  background: #ffffff;
+  border: 1px solid var(--rule);
+  border-radius: 10px;
+  box-shadow: 0 8px 24px rgba(28, 36, 48, 0.1);
+}
+
+.navbar .user-menu-head {
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--rule);
+}
+
+.navbar .user-menu-name {
   font-size: 14px;
   font-weight: 600;
 }
 
-.username {
-  font-size: 14px;
-  color: #374151;
+.navbar .user-menu-email {
+  margin-top: 1px;
+  font-size: 13px;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.logout-btn {
-  padding: 6px 14px;
+.navbar .menu-item {
+  display: block;
+  width: 100%;
+  padding: 10px 14px;
+  font: inherit;
   font-size: 14px;
+  text-align: left;
+  color: var(--ink);
+  background: none;
+  border: none;
+  border-radius: 0;
+  cursor: pointer;
 }
 
-/* Small screens: drop the username and tighten the links */
+.navbar .menu-item:hover {
+  background: var(--paper);
+}
+
+.navbar a:focus-visible,
+.navbar button:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: -2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .navbar .nav-link,
+  .navbar .chevron {
+    transition: none;
+  }
+}
+
+/* ---------- Narrow screens: keep the links, hide the username text ---------- */
 @media (max-width: 700px) {
   .navbar {
     padding: 0 12px;
   }
-  .navbar-left {
+  .navbar .navbar-left {
     gap: 12px;
   }
-  .brand-text,
-  .username {
-    display: none;
-  }
-  .nav-link {
-    padding: 6px 9px;
+  .navbar .nav-link {
+    padding: 0 9px;
     font-size: 13.5px;
+  }
+  .navbar .username {
+    display: none;
   }
 }
